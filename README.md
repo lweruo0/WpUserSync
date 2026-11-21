@@ -8,6 +8,7 @@ Dieses Plugin ist eine klassische `adm_plugins`-Variante für **Admidio 5.0.x** 
 - `api/api.php` – JSON-API für Benutzer, Felder, Rollen, Kategorien, Arbeitsdienste, Mitgliedsart-Wechsel und Rechnungen an die Buchhaltung (via `.htaccess`)
 - `classes/Service/MembershipTypeService.php` – Mitgliedsart-Wechsel über `AdmHistory\MembershipApi`
 - `classes/Service/WorkHoursService.php` – Arbeitsdienst-Stunden über das Plugin Mitgliedsbeitrag (`WorkHoursApi`)
+- `classes/Service/MemberSearchService.php` – Mitgliedersuche nach Nummer oder Namensteil (`/core/members/search`)
 - `classes/Service/ProfilePhotoService.php` – Profilfoto in 600 × 770 px lesen, setzen und löschen
 - `classes/Service/BuchhaltungInvoiceService.php` – Rechnungen der WordPress-Seite an das Plugin Buchhaltung (`InvoiceApi`)
 - `classes/Service/ApiUser.php` – setzt den technischen API-Benutzer als angemeldeten Benutzer
@@ -100,10 +101,33 @@ Eine fehlende Allowlist-Datei sperrt Profilfeld-Lese- und Schreibzugriffe standa
 - `GET /core/users` – Liste aller Benutzer (mit `?limit=50&offset=0`)
 - `GET /core/users/{uuid}` – Benutzer anhand seiner UUID auslesen
 - `GET /core/search?firstName=...&lastName=...&birthday=...` – Benutzer anhand Name und Geburtstag suchen
+- `GET /core/members/search?q=...&limit=10&fields=...&members=current` – Mitgliedersuche für WordPress (siehe unten)
 - `POST /core/users/new` – Benutzer anlegen (erfordert `firstName`, `lastName` und `birthday`)
 - `GET /core/roles` – Rollen auflisten
 - `GET /core/categories` – Kategorien auflisten
 - `GET /core/categories/{type}` – Kategorien nach Typ auflisten
+
+### Mitgliedersuche
+
+`GET /core/members/search` – für die Namenssuche in WordPress-Formularen und die Zuordnung von Anmeldungen
+(`classes/Service/MemberSearchService.php`).
+
+- `q` (Pflicht): Mitgliedsnummer (nur Ziffern, exakt, führende Nullen egal) oder Name. Bei Namen muss jedes Wort
+  (höchstens 4) im Vor- oder Nachnamen vorkommen, Groß-/Kleinschreibung egal. 2 bis 100 Zeichen, Nummern auch einstellig.
+- `limit`: 1 bis 50, Standard 10. `more: true` heißt, es gibt weitere Treffer.
+- `fields`: Profilfelder (interne Namen, durch Komma getrennt), Standard `FIRST_NAME,LAST_NAME,MEMBERNUMBER1`.
+  Ausgegeben werden nur Felder der **Lese-Allowlist**; andere fallen ohne Hinweis weg.
+- `members`: `current` (Standard) = heute Mitglied in einer Rolle der Organisation (ohne Veranstaltungsrollen),
+  `all` = alle gültigen Benutzer.
+- Reihenfolge: ganzer Name exakt, Vor- oder Nachname exakt, Nachname beginnt mit dem Suchtext, Rest; jeweils nach
+  Nachname, Vorname.
+
+```json
+{"status": "success", "query": "Ott", "members": "current", "count": 2, "more": true,
+ "data": [{"uuid": "…", "fields": {"FIRST_NAME": "Evelyn", "LAST_NAME": "Ott", "MEMBERNUMBER1": "614"}}]}
+```
+
+Fehler: `422 validation_failed` (Suchtext zu kurz/lang, `limit` oder `members` ungültig).
 
 ### Benutzerdefinierte Felder
 
@@ -136,7 +160,10 @@ Endpunkte:
 - `DELETE /core/users/{uuid}/arbeitsdienst/{id}` – Eintrag löschen
 - `POST /core/users/{uuid}/arbeitsdienst/soll` – Sollstunden setzen (Profilfeld „Sollstunden Arbeitsdienst“), Body `{"target_hours": 10}`; `null` leert das Feld. Antwort wie beim Lesen des aktuellen Jahres mit `action: "target_updated"`. Hinweis: „Sollstunden abgleichen“ in Admidio kann den Wert später wieder nach den Regeln setzen.
 
-Anlegen (Datum, Stunden und Einsatz sind Pflicht; `name` wird wie `activity` akzeptiert):
+Anlegen (Datum und Einsatz sind Pflicht, Stunden beim Status `teilgenommen`; `name` wird wie `activity` akzeptiert).
+Ab Mitgliedsbeitrag 6.10.0 hat jeder Eintrag einen `status`: `angemeldet`, `teilgenommen` (Standard), `entschuldigt`,
+`unentschuldigt`; nur `teilgenommen` hat Stunden und zählt für `done_hours`. Mit `status` prüft `check_duplicates`
+nur Datum und Einsatz (Statuswechsel per `id` ändern).
 
 ```json
 {"data": {"date": "2026-04-18", "hours": 2.5, "activity": "Gewässerputzete", "comment": "Ufer Nord"},

@@ -12,6 +12,7 @@ use WpUserSync\classes\Service\ApiUser;
 use WpUserSync\classes\Service\NonceValidator;
 use WpUserSync\classes\Service\ProfilePhotoService;
 use WpUserSync\classes\Service\JsonResponder;
+use WpUserSync\classes\Service\MemberSearchService;
 use WpUserSync\classes\Service\MembershipTypeService;
 use WpUserSync\classes\Service\UserReadService;
 use WpUserSync\classes\Service\UserWriteService;
@@ -142,6 +143,9 @@ try {
         $result = $Service->listCategories($type);
     } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/core/roles')) {
         $result = $Service->listRoles();
+    } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/core/members/search')) {
+        global $gCurrentOrgId;
+        $result = (new MemberSearchService($gDb, $gProfileFields, $_GET, $allowlists['read'], (int) $gCurrentOrgId))->search();
     } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/core/search')) {
         $result = $Service->searchUser();
     } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/core/users')) {
