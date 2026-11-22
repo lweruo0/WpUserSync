@@ -9,6 +9,8 @@ Dieses Plugin ist eine klassische `adm_plugins`-Variante für **Admidio 5.0.x** 
 - `classes/Service/MembershipTypeService.php` – Mitgliedsart-Wechsel über `AdmHistory\MembershipApi`
 - `classes/Service/WorkHoursService.php` – Arbeitsdienst-Stunden über das Plugin Mitgliedsbeitrag (`WorkHoursApi`)
 - `classes/Service/MemberSearchService.php` – Mitgliedersuche nach Nummer oder Namensteil (`/core/members/search`)
+- `classes/Service/RoleMembersService.php` – Mitglieder einer Rolle am Stichtag (`/core/roles/{role}/members`)
+- `classes/Service/FieldSelection.php` – Auswahl der Profilfelder für Listen (Lese-Allowlist)
 - `classes/Service/ProfilePhotoService.php` – Profilfoto in 600 × 770 px lesen, setzen und löschen
 - `classes/Service/BuchhaltungInvoiceService.php` – Rechnungen der WordPress-Seite an das Plugin Buchhaltung (`InvoiceApi`)
 - `classes/Service/ApiUser.php` – setzt den technischen API-Benutzer als angemeldeten Benutzer
@@ -104,6 +106,7 @@ Eine fehlende Allowlist-Datei sperrt Profilfeld-Lese- und Schreibzugriffe standa
 - `GET /core/members/search?q=...&limit=10&fields=...&members=current` – Mitgliedersuche für WordPress (siehe unten)
 - `POST /core/users/new` – Benutzer anlegen (erfordert `firstName`, `lastName` und `birthday`)
 - `GET /core/roles` – Rollen auflisten
+- `GET /core/roles/{role}/members?date=...` – Mitglieder einer Rolle am Stichtag (siehe unten)
 - `GET /core/categories` – Kategorien auflisten
 - `GET /core/categories/{type}` – Kategorien nach Typ auflisten
 
@@ -128,6 +131,23 @@ Eine fehlende Allowlist-Datei sperrt Profilfeld-Lese- und Schreibzugriffe standa
 ```
 
 Fehler: `422 validation_failed` (Suchtext zu kurz/lang, `limit` oder `members` ungültig).
+
+### Mitglieder einer Rolle am Stichtag
+
+`GET /core/roles/{role}/members?date=JJJJ-MM-TT&fields=...&limit=1000&offset=0` (`classes/Service/RoleMembersService.php`)
+
+- `role`: UUID der Rolle oder ihr Name (URL-kodiert); nur gültige Rollen der Organisation. Ein mehrdeutiger Name
+  ergibt `409 role_ambiguous` mit den passenden Rollen in `details.roles`; unbekannt `404 role_not_found`.
+- `date`: Stichtag, Standard heute. Mitglied ist, wessen Mitgliedschaft in der Rolle den Tag einschließt.
+- `fields`: Standard `FIRST_NAME,LAST_NAME,BIRTHDAY` (die `uuid` kommt immer); nur Felder der Lese-Allowlist.
+- `limit` 1 bis 2000 (Standard 1000), `offset`; `total` ist die Gesamtzahl. Sortiert nach Nachname, Vorname.
+
+```json
+{"status": "success", "role": {"uuid": "…", "name": "Aktiv", "category": "Mitgliedschaft"}, "date": "2026-12-31",
+ "total": 430, "count": 430, "offset": 0, "limit": 1000,
+ "data": [{"uuid": "…", "begin": "2011-07-01", "end": "9999-12-31", "leader": false,
+           "fields": {"FIRST_NAME": "Roberto", "LAST_NAME": "Abate", "BIRTHDAY": "1987-01-20"}}]}
+```
 
 ### Benutzerdefinierte Felder
 

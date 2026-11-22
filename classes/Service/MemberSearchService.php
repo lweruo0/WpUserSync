@@ -55,7 +55,7 @@ final class MemberSearchService
         if (!in_array($members, array('current', 'all'), true)) {
             throw new ApiException('Parameter "members" must be "current" or "all".', 'validation_failed', 422);
         }
-        $fields = $this->resolveFields($this->query['fields'] ?? null);
+        $fields = FieldSelection::resolve($this->profileFields, $this->query['fields'] ?? null, self::DEFAULT_FIELDS, $this->readFieldAllowlist);
 
         $firstId = (int) $this->profileFields->getProperty('FIRST_NAME', 'usf_id');
         $lastId = (int) $this->profileFields->getProperty('LAST_NAME', 'usf_id');
@@ -118,14 +118,10 @@ final class MemberSearchService
         $more = count($hits) > $limit;
         $hits = array_slice($hits, 0, $limit, true);
 
-        $values = $this->fieldValues(array_keys($hits), $fields);
+        $values = FieldSelection::values($this->db, array_keys($hits), $fields);
         $data = array();
         foreach ($hits as $usrId => $uuid) {
-            $row = array();
-            foreach ($fields as $name => $usfId) {
-                $row[$name] = $values[$usrId][$usfId] ?? '';
-            }
-            $data[] = array('uuid' => $uuid, 'fields' => $row);
+            $data[] = array('uuid' => $uuid, 'fields' => $values[$usrId]);
         }
 
         return array(
@@ -192,54 +188,5 @@ final class MemberSearchService
     public static function escapeLike(string $value): string
     {
         return strtr($value, array('\\' => '\\\\', '%' => '\\%', '_' => '\\_'));
-    }
-
-    /**
-     * Angefragte Felder auf vorhandene und lesbare beschränken (andere fallen ohne Hinweis weg).
-     *
-     * @return array<string, int> Name => usf_id
-     */
-    private function resolveFields(mixed $requested): array
-    {
-        if ($requested === null || $requested === '') {
-            $names = self::DEFAULT_FIELDS;
-        } elseif (is_string($requested)) {
-            $names = array_values(array_unique(array_filter(array_map(static fn (string $n): string => strtoupper(trim($n)), explode(',', $requested)))));
-        } else {
-            throw new ApiException('Parameter "fields" must be a comma separated list.', 'validation_failed', 422);
-        }
-
-        $fields = array();
-        foreach ($names as $name) {
-            $usfId = (int) $this->profileFields->getProperty($name, 'usf_id');
-            if ($usfId > 0 && in_array($name, $this->readFieldAllowlist, true)) {
-                $fields[$name] = $usfId;
-            }
-        }
-        return $fields;
-    }
-
-    /**
-     * Profilwerte (Datenbankformat) der Treffer.
-     *
-     * @param array<int, int>    $usrIds
-     * @param array<string, int> $fields
-     * @return array<int, array<int, string>> usr_id => usf_id => Wert
-     */
-    private function fieldValues(array $usrIds, array $fields): array
-    {
-        if (count($usrIds) === 0 || count($fields) === 0) {
-            return array();
-        }
-        $usfIds = array_values($fields);
-        $sql = 'SELECT usd_usr_id, usd_usf_id, usd_value FROM ' . TBL_USER_DATA . '
-                 WHERE usd_usr_id IN (' . implode(',', array_fill(0, count($usrIds), '?')) . ')
-                   AND usd_usf_id IN (' . implode(',', array_fill(0, count($usfIds), '?')) . ')';
-        $values = array();
-        $statement = $this->db->queryPrepared($sql, array_merge($usrIds, $usfIds));
-        while ($row = $statement->fetch()) {
-            $values[(int) $row['usd_usr_id']][(int) $row['usd_usf_id']] = (string) $row['usd_value'];
-        }
-        return $values;
     }
 }
