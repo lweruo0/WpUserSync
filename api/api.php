@@ -171,6 +171,8 @@ try {
         $uuid = (string) $router->getPathParam('uuid');
         $year = (int) $router->getPathParam('year');
         $result = $Service->getUserMemberships($uuid, $year);
+    } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/core/arbeitsdienst/{year}')) {
+        $result = $workHoursService()->overview($pathInt('year'), $gDb, $gProfileFields, $_GET, $allowlists['read']);
     } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/core/users/{uuid}/arbeitsdienst')) {
         $uuid = (string) $router->getPathParam('uuid');
         $result = $workHoursService()->read($uuid);

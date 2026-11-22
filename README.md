@@ -178,6 +178,10 @@ Endpunkte:
 - `POST /core/users/{uuid}/arbeitsdienst` – Eintrag anlegen oder (mit `id`) ändern
 - `POST /core/users/{uuid}/arbeitsdienst/{year}` – wie oben; das Datum muss im Jahr liegen
 - `DELETE /core/users/{uuid}/arbeitsdienst/{id}` – Eintrag löschen
+- `GET /core/arbeitsdienst/{year}?fields=...` – Jahresübersicht aller Mitglieder (ab Mitgliedsbeitrag 6.11.0): je Mitglied
+  `user_uuid`, `target_hours`, `done_hours` (nur `teilgenommen`), `missing_hours`, `entries`, `status` (Anzahl je Status) und
+  `fields` (Standard `FIRST_NAME,LAST_NAME,MEMBERNUMBER1`, nur Lese-Allowlist); dazu `year`, `locked`, `count`. Mitglieder
+  sind alle, die im Jahr in einer Rolle der Organisation waren, und alle mit Einträgen im Jahr. Rechte wie beim Schreiben.
 - `POST /core/users/{uuid}/arbeitsdienst/soll` – Sollstunden setzen (Profilfeld „Sollstunden Arbeitsdienst“), Body `{"target_hours": 10}`; `null` leert das Feld. Antwort wie beim Lesen des aktuellen Jahres mit `action: "target_updated"`. Hinweis: „Sollstunden abgleichen“ in Admidio kann den Wert später wieder nach den Regeln setzen.
 
 Anlegen (Datum und Einsatz sind Pflicht, Stunden beim Status `teilgenommen`; `name` wird wie `activity` akzeptiert).

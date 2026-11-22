@@ -24,6 +24,7 @@ use Plugins\MembershipFee\classes\Work\WorkHoursApi;
  *   POST   /core/users/{uuid}/arbeitsdienst/{year}   – wie oben, Datum muss im Jahr liegen
  *   DELETE /core/users/{uuid}/arbeitsdienst/{id}     – Eintrag löschen
  *   POST   /core/users/{uuid}/arbeitsdienst/soll     – Sollstunden (Profilfeld ADTARGET) setzen
+ *   GET    /core/arbeitsdienst/{year}                – Jahresübersicht aller Mitglieder (ab Mitgliedsbeitrag 6.11.0)
  */
 final class WorkHoursService
 {
@@ -111,6 +112,44 @@ final class WorkHoursService
             throw new ApiException('ID is required.', 'validation_failed', 422);
         }
         return array('status' => 'success') + $this->call(static fn (): array => WorkHoursApi::delete($uuid, $id));
+    }
+
+    /**
+     * GET /core/arbeitsdienst/{year}?fields=FIRST_NAME,LAST_NAME,MEMBERNUMBER1
+     *
+     * Jahresübersicht aller Mitglieder: Soll, Ist (nur teilgenommen), Fehlstunden, Anzahl Einträge je Status, dazu
+     * Profilfelder (Standard Vorname, Nachname, Mitgliedsnummer; nur Felder der Lese-Allowlist). Rechte wie beim
+     * Schreiben von Stunden.
+     *
+     * @param array<string, mixed> $query     GET-Parameter
+     * @param array<int, string>   $allowlist Lese-Allowlist
+     * @return array<string, mixed>
+     */
+    public function overview(int $year, \Admidio\Infrastructure\Database $db, \Admidio\ProfileFields\ValueObjects\ProfileFields $profileFields, array $query, array $allowlist): array
+    {
+        if (!method_exists(WorkHoursApi::class, 'overview')) {
+            throw new ApiException('Plugin Mitgliedsbeitrag is too old (needs 6.11.0 for the overview).', 'membershipfee_outdated', 501);
+        }
+        $result = $this->call(static fn (): array => WorkHoursApi::overview($year));
+        $fields = FieldSelection::resolve($profileFields, $query['fields'] ?? null, array('FIRST_NAME', 'LAST_NAME', 'MEMBERNUMBER1'), $allowlist);
+        $members = (array) ($result['members'] ?? array());
+        $values = FieldSelection::values($db, array_map(static fn (array $m): int => (int) $m['usr_id'], $members), $fields);
+
+        $data = array();
+        foreach ($members as $m) {
+            $usrId = (int) $m['usr_id'];
+            unset($m['usr_id']);
+            $data[] = $m + array('fields' => $values[$usrId] ?? array());
+        }
+        usort($data, static fn (array $a, array $b): int => array((string) ($a['fields']['LAST_NAME'] ?? ''), (string) ($a['fields']['FIRST_NAME'] ?? '')) <=> array((string) ($b['fields']['LAST_NAME'] ?? ''), (string) ($b['fields']['FIRST_NAME'] ?? '')));
+
+        return array(
+            'status' => 'success',
+            'year' => (int) $result['year'],
+            'locked' => (bool) $result['locked'],
+            'count' => count($data),
+            'data' => $data,
+        );
     }
 
     /**
