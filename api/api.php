@@ -13,6 +13,7 @@ use WpUserSync\classes\Service\NonceValidator;
 use WpUserSync\classes\Service\ProfilePhotoService;
 use WpUserSync\classes\Service\RoleMembersService;
 use WpUserSync\classes\Service\JsonResponder;
+use WpUserSync\classes\Service\MemberInvoiceService;
 use WpUserSync\classes\Service\MemberSearchService;
 use WpUserSync\classes\Service\MembershipTypeService;
 use WpUserSync\classes\Service\UserReadService;
@@ -111,6 +112,12 @@ try {
     $workHoursService = static function () use ($payload): WorkHoursService {
         global $plg_wpusersync_membershipfee_dir;
         return new WorkHoursService($payload, (string) ($plg_wpusersync_membershipfee_dir ?? ''));
+    };
+
+    // Rechnungen eines Mitglieds aus dem Plugin Mitgliedsbeitrag (wird nur bei Bedarf geladen)
+    $memberInvoiceService = static function (): MemberInvoiceService {
+        global $plg_wpusersync_membershipfee_dir;
+        return new MemberInvoiceService((string) ($plg_wpusersync_membershipfee_dir ?? ''));
     };
 
     // Rechnungen der WordPress-Seite an das Plugin Buchhaltung (wird nur bei Bedarf geladen)
@@ -221,6 +228,10 @@ try {
     } elseif ($router->match('POST', '/adm_plugins/wpusersync/api/v1/core/users/{uuid}/mitgliedsart')) {
         $uuid = (string) $router->getPathParam('uuid');
         $result = $membershipTypeService()->changeMembershipType($uuid);
+    } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/mf/users/{uuid}/invoices')) {
+        $result = $memberInvoiceService()->listInvoices((string) $router->getPathParam('uuid'));
+    } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/mf/users/{uuid}/invoices/{type}/{number}')) {
+        $result = $memberInvoiceService()->document((string) $router->getPathParam('uuid'), (string) $router->getPathParam('type'), (string) $router->getPathParam('number'));
     } elseif ($router->match('POST', '/adm_plugins/wpusersync/api/v1/buchhaltung/rechnungen')) {
         [$result, $statusCode] = $invoiceService()->receive();
     } elseif ($router->match('GET', '/adm_plugins/wpusersync/api/v1/buchhaltung/rechnungen/{nummer}')) {

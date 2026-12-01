@@ -6,5 +6,5 @@
  * gelesen, nicht ausgeführt. Bei jeder ausgelieferten Änderung $plugin_version erhöhen
  * (Semantic Versioning) und $plugin_stand auf das aktuelle Datum setzen.
  */
-$plugin_version = '1.0.0';
-$plugin_stand = '29.11.2026';
+$plugin_version = '1.1.0';
+$plugin_stand = '01.12.2026';

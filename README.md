@@ -238,6 +238,37 @@ das HTML fest.
 - Fehler: `404 user_not_found`, `422 validation_failed` (kein Bild, falsches Format, zu groß, Prüfsumme passt
   nicht), `403 forbidden` (API-Benutzer darf das Profil nicht bearbeiten), `413 payload_too_large`.
 
+### Rechnungen eines Mitglieds (über Plugin Mitgliedsbeitrag)
+
+Die WordPress-Seite zeigt dem angemeldeten Mitglied seine Beitrags- und Arbeitsdienstrechnungen. Regeln stehen im
+Plugin Mitgliedsbeitrag (`Plugins\MembershipFee\classes\Invoices\MemberInvoicesApi`, ab 7.0.0); diese API reicht nur
+weiter. Ob der Anfragende das Mitglied ist, prüft WordPress. Die PDFs bleiben in Admidio; WordPress reicht sie beim
+Herunterladen nur durch und speichert nichts.
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/adm_plugins/wpusersync/api/v1/mf/users/{uuid}/invoices` | Rechnungen mit ihren Belegen, neueste zuerst |
+| GET | `/adm_plugins/wpusersync/api/v1/mf/users/{uuid}/invoices/{type}/{number}` | ein Beleg als PDF |
+
+Liste (je Rechnung):
+
+```json
+{"number": "2026-B-0012", "kind": "beitrag", "year": 2026, "date": "2026-02-01", "due_date": "2026-03-01",
+ "amount": 85.0, "open_amount": 0.0, "status": "bezahlt", "method": "SEPA", "dunning": false,
+ "documents": [
+   {"type": "rechnung", "number": "2026-B-0012", "date": "2026-02-01", "amount": 85.0},
+   {"type": "mahnung", "number": "2026-B-0012", "date": "2026-04-10", "due_date": "2026-04-24"},
+   {"type": "storno", "number": "2026-BS-0001", "date": "2026-05-02", "amount": -20.0, "reason": "Nachlass"}]}
+```
+
+- `kind` `beitrag` oder `arbeitsdienst`; `status` `offen`, `im_einzug`, `bezahlt` oder `storniert`;
+  `dunning` true, solange eine Mahnung läuft.
+- Beleg: `type` `rechnung` oder `mahnung` mit der Rechnungsnummer, `storno` mit der Stornonummer
+  (`JJJJ-BS|ADS-0000`). Antwort `{"type", "number", "invoice_no", "file_name", "mime", "size", "sha256",
+  "content_base64"}`; fehlt die Datei in Admidio, wird sie dort erzeugt und abgelegt.
+- Fehler: `404 user_not_found`, `404 document_not_found` (auch bei Belegen eines anderen Mitglieds),
+  `422 validation_failed`, `501 membershipfee_missing` / `membershipfee_outdated`.
+
 ### Rechnungen an die Buchhaltung (über Plugin Buchhaltung)
 
 Die WordPress-Seite sendet jede erzeugte Rechnung, Mahnung und Stornorechnung als PDF; die Buchhaltung legt sie ab, und
